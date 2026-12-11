@@ -136,4 +136,4 @@ Expected result: a new row in the Google Sheet, an automatic email reply, and an
 
 ## Need something similar?
 
-I build custom automation workflows (n8n, AI classification, Google Sheets, email and chat integrations). _Add your contact or Fiverr gig link here._
+I build custom automation workflows (n8n, AI classification, Google Sheets, email and chat integrations).
