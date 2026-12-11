@@ -1,0 +1,1117 @@
+{
+  "name": "Ai Message Intake to Google sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite",
+          "cachedResultUrl": ""
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an assistant that sorts incoming customer messages for a small business.\nRead the message and classify it.\n\nCategories: sales, support, complaint, feedback, spam, other\nSentiment: positive, neutral, negative\nUrgency: high, medium, low\n\nRules:\n- Choose exactly one value for each field.\n- Reply with ONLY a JSON object, no extra words.\n\nFormat: {\"category\": \"...\", \"sentiment\": \"...\", \"urgency\": \"...\"}\n\nMessage: {{ $json.Message.trim() }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        384
+      ],
+      "id": "f5cf4094-54fc-4832-a31e-ad2e5f531325",
+      "name": "Gemini classify",
+      "retryOnFail": true,
+      "waitBetweenTries": 1000,
+      "maxTries": 4,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Contact Us",
+        "formDescription": "Send us your message and we will get back to you soon.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone"
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        288
+      ],
+      "id": "3731f4c5-e6e4-451c-a447-d2dead58d9b2",
+      "name": "Receive Form Submission",
+      "webhookId": "75a200ee-51a4-4537-aa83-c76271416641",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c262f93-663a-4f1d-ad3a-70d10fefb334",
+              "name": "name",
+              "value": "={{$(\"Normalize Data\").all()[$itemIndex].json.Name}}",
+              "type": "string"
+            },
+            {
+              "id": "09de2145-8a6e-40a3-af05-fda5042416c9",
+              "name": "email",
+              "value": "={{$(\"Normalize Data\").all()[$itemIndex].json.Email}}",
+              "type": "string"
+            },
+            {
+              "id": "742d8478-5207-44c5-a503-1d3c78704976",
+              "name": "phone",
+              "value": "={{$(\"Normalize Data\").all()[$itemIndex].json.Phone || \"\"}}",
+              "type": "string"
+            },
+            {
+              "id": "47509ba0-8487-4c1d-b6a8-1367c516d00e",
+              "name": "message",
+              "value": "={{$(\"Normalize Data\").all()[$itemIndex].json.Message.trim()}}",
+              "type": "string"
+            },
+            {
+              "id": "4302474f-e6f3-4ea8-92bb-55c7e1126b75",
+              "name": "category",
+              "value": "={{(() => {\ntry {\nreturn JSON.parse($json.content.parts.map(p => p.text).join(\"\")).category.trim()\n}\ncatch(error){\nreturn \"[ERROR]\" + error.message\n}\n})()}}",
+              "type": "string"
+            },
+            {
+              "id": "9f62e1f5-40cf-49c0-8807-79f00407310e",
+              "name": "sentiment",
+              "value": "={{(() => {\ntry {\nreturn JSON.parse($json.content.parts.map(p => p.text).join(\"\")).sentiment.trim()\n}\ncatch(error) {\nreturn \"[ERROR]\" + error.message\n}\n})()}}",
+              "type": "string"
+            },
+            {
+              "id": "7af219a4-db3f-4473-a076-8011f9ed4f37",
+              "name": "urgency",
+              "value": "={{(() => {\ntry {\nreturn JSON.parse($json.content.parts.map(p => p.text).join(\"\")).urgency.trim()\n}\ncatch (error) {\nreturn \"[ERROR]\" + error.message\n}\n})()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        384
+      ],
+      "id": "4acb0e09-4aec-4c31-a501-35b0b7f21251",
+      "name": "Parse Gemini Answer"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "85f1a8ff-a936-48ad-8c44-c938ca1a9e01",
+              "name": "status",
+              "value": "={{([\"sales\",\"support\",\"complaint\",\"feedback\",\"spam\",\"other\"].includes($json.category) && [\"positive\",\"neutral\",\"negative\"].includes($json.sentiment) && [\"high\",\"medium\",\"low\"].includes($json.urgency))? ($json.category === \"other\" ? \"review\":\"ok\"):\"check\"}}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1024,
+        384
+      ],
+      "id": "ea544ced-1488-4f06-a706-c9d116d582af",
+      "name": "Validate Values"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8ce3d0a3-22f7-405a-8186-e2d08e0798d9",
+              "leftValue": "={{ $json.urgency}}",
+              "rightValue": "=high",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "044c36c8-746f-4025-8bbc-e051f0cb9c4a",
+              "leftValue": "={{ $json.status}}",
+              "rightValue": "=check",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1248,
+        576
+      ],
+      "id": "a529ef1a-861f-4fd5-9f0b-9b44b40cf1b8",
+      "name": "Needs Attention"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contact-us",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        480
+      ],
+      "id": "f0d16295-e0ee-4179-aaaf-d359f47b0c09",
+      "name": "Webhook",
+      "webhookId": "51e1c172-7c36-4cc8-967a-d81307310f2d",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Validate Values').item.json.email }}",
+        "subject": "Thank you for your interest",
+        "emailType": "text",
+        "message": "={{ (() => {\n  const d = $('Validate Values').item.json;\n  const replies = {\n    sales: \"Thank you for your interest! We will send you the price and details within 24 hours.\",\n    support: \"Thank you for reaching out. Our team will help you with your question within 24 hours.\",\n    complaint: \"We are sorry for the trouble. Your complaint is marked as a priority and our team will contact you as soon as possible.\",\n    feedback: \"Thank you for your feedback! We really appreciate it.\",\n    other: \"Thank you for your message. We have received it and will reply within 24 hours.\"\n  };\n  return \"Hi \" + d.name + \",\\n\\n\" + (replies[d.category] || replies.other) + \"\\n\\nThis is an automatic reply.\\n\\nBest regards,\\n smart corner\";\n})() }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2144,
+        -192
+      ],
+      "id": "aebe230e-63fb-477c-8e71-add883765017",
+      "name": "Reply - Sales",
+      "webhookId": "4273125c-fc4d-4159-8514-101cf4923ef4",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Validate Values\").item.json.email }}",
+        "subject": "=We received your complaint",
+        "emailType": "text",
+        "message": "={{ (() => {\n  const d = $('Validate Values').item.json;\n  const replies = {\n    sales: \"Thank you for your interest! We will send you the price and details within 24 hours.\",\n    support: \"Thank you for reaching out. Our team will help you with your question within 24 hours.\",\n    complaint: \"We are sorry for the trouble. Your complaint is marked as a priority and our team will contact you as soon as possible.\",\n    feedback: \"Thank you for your feedback! We really appreciate it.\",\n    other: \"Thank you for your message. We have received it and will reply within 24 hours.\"\n  };\n  return \"Hi \" + d.name + \",\\n\\n\" + (replies[d.category] || replies.other) + \"\\n\\nThis is an automatic reply.\\n\\nBest regards,\\n smart corner\";\n})() }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2144,
+        0
+      ],
+      "id": "359652c5-37bd-4592-b72d-b407f05fe259",
+      "name": "Reply - Complaint",
+      "webhookId": "fe7518b0-2b96-486f-a42f-8a7541edbf81",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "sales",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "f5ed19da-f7c0-4476-9d10-31f0503f7a07"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "sales"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "0c714670-71da-4d0d-b8e7-b4be1eeb6a2c",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "complaint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "complaint"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1920,
+        -112
+      ],
+      "id": "16ace6ca-d694-4d46-8604-238735792940",
+      "name": "Route by Category"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Validate Values\").item.json.email }}",
+        "subject": "={{ $('Validate Values').item.json.category === \"complaint\" ? \"We received your complaint\" : \"Thanks for contacting us\" }}",
+        "emailType": "text",
+        "message": "={{ (() => {\n  const d = $('Validate Values').item.json;\n  const replies = {\n    sales: \"Thank you for your interest! We will send you the price and details within 24 hours.\",\n    support: \"Thank you for reaching out. Our team will help you with your question within 24 hours.\",\n    complaint: \"We are sorry for the trouble. Your complaint is marked as a priority and our team will contact you as soon as possible.\",\n    feedback: \"Thank you for your feedback! We really appreciate it.\",\n    other: \"Thank you for your message. We have received it and will reply within 24 hours.\"\n  };\n  return \"Hi \" + d.name + \",\\n\\n\" + (replies[d.category] || replies.other) + \"\\n\\nThis is an automatic reply.\\n\\nBest regards,\\n smart corner\";\n})() }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2144,
+        192
+      ],
+      "id": "fec83126-d96c-4991-832f-b54282a0783f",
+      "name": "Reply - General",
+      "webhookId": "3a482ca7-45d5-4fea-a64e-a2e16bdc76a2",
+      "retryOnFail": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=URGENT: this message needs attention From: {{ $json.name }} ({{ $json.email }}) Phone: {{ $json.phone }} Category: {{ $json.category }} Sentiment: {{ $json.sentiment }} Urgency: {{ $json.urgency }} Status: {{ $json.status }} Message: {{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1472,
+        384
+      ],
+      "id": "81a7e21b-449a-4efc-a0ad-e3591b78ac51",
+      "name": "Telegram Urgent Alert",
+      "webhookId": "f5d17a0e-01e3-4f36-8a41-c2c83bc7350e",
+      "retryOnFail": true,
+      "waitBetweenTries": 1500,
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "518f007c-eeeb-401e-930f-3e8f7f10c94e",
+              "leftValue": "={{ $(\"Validate Values\").item.json.category}}",
+              "rightValue": "spam",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "cd07f58a-1f0b-4a5a-ac07-2bdbf7b54b33",
+              "leftValue": "={{ $(\"Validate Values\").item.json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1472,
+        0
+      ],
+      "id": "21627e70-fdb4-4a2e-8e18-ea4c9b215189",
+      "name": "Is Not Spam"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize incoming data from any form, website or app\nconst results = [];\n\nfor (const item of $input.all()) {\n  const root = item.json || {};\n  // Webhook data arrives inside \"body\"; n8n Form Trigger data is at the top level\n  const data = root.body && typeof root.body === \"object\" ? root.body : root;\n\n  // Read a value by path like \"customer.email\"\n  const read = (path) =>\n    path.split(\".\").reduce((obj, key) => (obj == null ? undefined : obj[key]), data);\n\n  // Return the first non-empty value from a list of possible field names\n  const pick = (paths) => {\n    for (const p of paths) {\n      const v = read(p);\n      if (v !== undefined && v !== null && String(v).trim() !== \"\") {\n        return String(v).trim();\n      }\n    }\n    return \"\";\n  };\n\n  let name = pick([\"name\", \"Name\", \"full_name\", \"fullName\", \"your-name\", \"customer.name\"]);\n  if (!name) {\n    const first = pick([\"first_name\", \"firstName\", \"customer.first_name\"]);\n    const last = pick([\"last_name\", \"lastName\", \"customer.last_name\"]);\n    name = (first + \" \" + last).trim();\n  }\n\n  const email = pick([\"email\", \"Email\", \"e-mail\", \"your-email\", \"customer.email\", \"contact.email\"]);\n  const phone = pick([\"phone\", \"Phone\", \"mobile\", \"tel\", \"telephone\", \"your-phone\", \"customer.phone\"]);\n  const message = pick([\"message\", \"Message\", \"comment\", \"comments\", \"your-message\", \"note\", \"text\"]);\n\n  // Accept only a valid-looking email, otherwise leave it empty\n  const emailOk = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\n\n  results.push({\n    json: {\n      Name: name || \"Customer\",\n      Email: emailOk ? email.toLowerCase() : \"\",\n      Phone: phone,\n      Message: message || \"(no message)\"\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ],
+      "id": "a5edca57-6861-4ec4-bbeb-b4fcdd2226fd",
+      "name": "Normalize Data"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "ai_message_intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "results",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "submitted_at": "={{ $now.toFormat(\"yyyy,MM,dd HH:mm:ss\") }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "message": "={{ $json.message }}",
+            "category": "={{ $json.category }}",
+            "sentiment": "={{ $json.sentiment }}",
+            "urgency": "={{ $json.urgency }}",
+            "status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "submitted_at",
+              "displayName": "submitted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1696,
+        -96
+      ],
+      "id": "6d77196b-9c45-4e5d-99fa-b06ac7b313a8",
+      "name": "Save to ok row",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "ai_message_intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 690562884,
+          "mode": "list",
+          "cachedResultName": "review_row",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=690562884"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "submitted_at": "={{ $now.toFormat(\"yyyy,MM,dd HH:mm:ss\") }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "message": "={{ $json.message }}",
+            "category": "={{ $json.category }}",
+            "sentiment": "={{ $json.sentiment }}",
+            "urgency": "={{ $json.urgency }}",
+            "status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "submitted_at",
+              "displayName": "submitted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        192
+      ],
+      "id": "722522c8-ec7a-4e4a-8d15-32786a3cbf34",
+      "name": "Save to review row",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "list",
+          "cachedResultName": "urgent-alert"
+        },
+        "text": "=URGENT inquiry\nName: {{ $json.name }}\nEmail: {{ $json.email }}\nPhone: {{ $json.phone }}\nCategory: {{ $json.category }}\nSentiment: {{ $json.sentiment }}\nUrgency: {{ $json.urgency }}\nstatus: {{ $json.status }}\nMessage: {{ $json.message }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1472,
+        576
+      ],
+      "id": "75c6574f-908d-4373-b347-1a894287b320",
+      "name": "Slack Urgent Alert",
+      "webhookId": "a884a979-044e-416c-b22c-ea2f2ec7b9f8",
+      "retryOnFail": true,
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "34afa176-efb4-46d8-bbc7-8e90deb8308f",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1248,
+        192
+      ],
+      "id": "75bd8dae-13ab-4f28-bfb8-b3713a86de76",
+      "name": "Is status ok"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "ai_message_intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1458639019,
+          "mode": "list",
+          "cachedResultName": "spam_row",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=1458639019"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "submitted_at": "={{ $now.toFormat(\"yyyy,MM,dd HH:mm:ss\") }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "message": "={{ $json.message }}",
+            "category": "={{ $json.category }}",
+            "sentiment": "={{ $json.sentiment }}",
+            "urgency": "={{ $json.urgency }}",
+            "status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "submitted_at",
+              "displayName": "submitted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1696,
+        96
+      ],
+      "id": "eebb5d86-6ca7-4e15-93e0-b6466071f5e3",
+      "name": "Save to spam row",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gemini classify": {
+      "main": [
+        [
+          {
+            "node": "Parse Gemini Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Form Submission": {
+      "main": [
+        [
+          {
+            "node": "Normalize Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Gemini Answer": {
+      "main": [
+        [
+          {
+            "node": "Validate Values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Values": {
+      "main": [
+        [
+          {
+            "node": "Needs Attention",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Is status ok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Attention": {
+      "main": [
+        [
+          {
+            "node": "Telegram Urgent Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Urgent Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Category": {
+      "main": [
+        [
+          {
+            "node": "Reply - Sales",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply - Complaint",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply - General",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Urgent Alert": {
+      "main": [
+        []
+      ]
+    },
+    "Is Not Spam": {
+      "main": [
+        [
+          {
+            "node": "Save to ok row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to spam row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Data": {
+      "main": [
+        [
+          {
+            "node": "Gemini classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to ok row": {
+      "main": [
+        [
+          {
+            "node": "Route by Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is status ok": {
+      "main": [
+        [
+          {
+            "node": "Is Not Spam",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save to review row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "499e2ab4-6b39-4029-9d90-c4d901ca4e54",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REMOVED"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
